@@ -1,4 +1,4 @@
-import {exams,save} from './store.mjs';
+import {exams,save,deleteExam} from './store.mjs';
 import {subjects,formSVG} from './form-layout.mjs';
 import {keys} from './keys.mjs';
 import {scanner} from './scan.mjs';
@@ -11,6 +11,7 @@ let list=[],exam,tab='home',guard=()=>true;
 window.addEventListener('unhandledrejection',event=>{toast(event.reason?.message||'작업을 완료하지 못했습니다.')});
 async function commit(next){await save(next);list=list.filter(x=>x.id!==next.id);list.push(next);list.sort((a,b)=>b.created-a.created);exam=next}
 function selectExam(){
+ $('#delete-exam').hidden=tab!=='home'||!exam;
  $('#exam').innerHTML=list.length?list.map(e=>'<option value="'+esc(e.id)+'" '+(exam?.id===e.id?'selected':'')+'>'+esc(e.name)+'</option>').join(''):'<option>등록된 시험 없음</option>';
 }
 function navigate(next){if(!guard())return;tab=next;draw()}
@@ -38,5 +39,49 @@ function draw(){
  if(tab==='report'){$('#content').innerHTML=reports(exam);bindReports(exam)}
 }
 $('#create').onclick=create;
+$('#delete-exam').onclick=()=>{
+ const target=exam;
+ if(!target||tab!=='home')return;
+ const phrase='시험을 삭제합니다.';
+ const keyCount=Object.keys(target.keys).length;
+ const resultCount=Object.keys(target.results).length;
+ const dialog=popup(`<section class="delete-confirm" aria-labelledby="delete-heading">
+  <h2 id="delete-heading">시험 삭제</h2>
+  <div class="delete-summary"><strong>${esc(target.name)}</strong>
+   <p>과목 정답표 ${keyCount}개 · 채점 결과 ${resultCount}건</p></div>
+  <p>이 시험과 위 자료를 영구 삭제합니다.</p>
+  <label>아래 문구를 마침표까지 입력하세요.
+   <strong>${phrase}</strong>
+   <input id="delete-phrase" aria-label="시험 삭제 확인 문구" autofocus autocomplete="off" spellcheck="false">
+  </label>
+  <p id="delete-error" role="alert"></p>
+  <div class="tools"><button id="delete-cancel">취소</button>
+   <button id="delete-final" disabled>영구 삭제</button></div>
+ </section>`);
+ const input=$('#delete-phrase'),confirmButton=$('#delete-final'),cancel=$('#delete-cancel');
+ let deleting=false;
+ function sync(){confirmButton.disabled=deleting||input.value!==phrase}
+ function preventBusyClose(event){if(deleting)event.preventDefault()}
+ dialog.addEventListener('cancel',preventBusyClose);
+ dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',preventBusyClose),{once:true});
+ input.oninput=sync;
+ cancel.onclick=()=>dialog.close();
+ confirmButton.onclick=async()=>{
+  if(deleting||input.value!==phrase)return;
+  deleting=true;sync();input.disabled=true;cancel.disabled=true;
+  try{
+   await deleteExam(target);
+  }catch(err){
+   $('#delete-error').textContent=err.message;
+   deleting=false;input.disabled=false;cancel.disabled=false;sync();return;
+  }
+  list=list.filter(item=>item.id!==target.id);
+  try{list=await exams()}catch{/* The committed deletion is already reflected locally. */}
+  exam=list[0];
+  if(exam)localStorage.setItem('omr-active',exam.id);
+  else localStorage.removeItem('omr-active');
+  dialog.close();draw();toast('시험을 삭제했습니다.');
+ };
+};
 $('#exam').onchange=e=>{if(!guard()){selectExam();return}exam=list.find(x=>x.id===e.target.value);localStorage.setItem('omr-active',exam.id);draw()};
 try{list=await exams();exam=list.find(e=>e.id===localStorage.getItem('omr-active'))||list[0];draw()}catch(err){$('#view').textContent='브라우저 저장소를 열 수 없습니다. 사이트 데이터 저장을 허용하고 다시 열어 주세요.'}
