@@ -32,12 +32,11 @@ export function formSVG(){
  // Ruled spaces for handwriting, as on a classroom exam cover sheet.
  line(14,40,32,40);label(33,39,'년',3);
  line(39,40,51,40);label(52,39,'월',3);line(59,40,70,40);label(71,39,'일',3);
- label(14,51,'학기',3);line(22,52,32,52);label(36,51,'고사명',3);line(48,52,75,52);
+ line(14,52,24,52);label(25,51,'학기',3);label(36,51,'고사명',3);line(48,52,75,52);
  label(14,66,'과목명',3.4,'start',true);line(28,67,75,67);
  label(14,81,'성명',3.4,'start',true);line(28,82,75,82);
 
  // The seven digit boxes share their centre lines with the seven OMR columns.
- label(14,90,'학번 · 과목코드',3.5,'start',true);
  outline(19,93,75,185);
  line(19,101,75,101);line(13,112,75,112);
  line(13,112,13,185);line(13,185,19,185);
@@ -67,7 +66,10 @@ export function formSVG(){
  for(const x of [89,144])label(x,45,'문번',2.8,'middle');
  bubbles.forEach((row,q)=>{
   label(row[0][0]-15,row[0][1]+1.2,q+1,3.4,'middle',true);
-  row.forEach((pt,i)=>{oval(pt);if(q%5===0)label(pt[0],pt[1]-5,i+1,3,'middle')});
+  row.forEach((pt,i)=>{
+   oval(pt);
+   if(q===0||q===20)label(pt[0],pt[1]-5,'①②③④⑤'[i],3,'middle');
+  });
  });
  label(105,288,'A4 세로  ·  실제 크기 100%  ·  단면 인쇄',2.8,'middle');
  return parts.join('')+'</svg>';

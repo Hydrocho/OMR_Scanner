@@ -2,11 +2,12 @@ import {exams,save,deleteExam} from './store.mjs';
 import {subjects,formSVG} from './form-layout.mjs';
 import {keys} from './keys.mjs';
 import {scanner} from './scan.mjs';
+import {studentAnswers} from './student-answers.mjs';
 import {reports,bindReports} from './reports.mjs';
 import {$,esc,toast,popup,icon} from './ui.mjs';
 
-const tabs={home:'시험 관리',key:'정답·배점',scan:'답안지 판독',report:'성적표'};
-const captions={home:'시험을 준비하고 채점 진행 상황을 확인하세요.',key:'과목별 출제 문항과 정답, 배점을 등록하세요.',scan:'스캔한 PDF를 불러오고 전체 판독 결과를 검토하세요.',report:'확정한 점수로 개인·학급 성적표를 출력하세요.'};
+const tabs={home:'시험 관리',key:'정답·배점',scan:'답안지 판독',answers:'학생 답안',report:'성적표'};
+const captions={home:'시험을 준비하고 채점 진행 상황을 확인하세요.',key:'과목별 출제 문항과 정답, 배점을 등록하세요.',scan:'스캔한 PDF를 불러오고 전체 판독 결과를 검토하세요.',answers:'학생별 확정 답안과 스캔한 원본을 확인하세요.',report:'확정한 점수로 개인·학급 성적표를 출력하세요.'};
 let list=[],exam,tab='home',guard=()=>true;
 window.addEventListener('unhandledrejection',event=>{toast(event.reason?.message||'작업을 완료하지 못했습니다.')});
 async function commit(next){await save(next);list=list.filter(x=>x.id!==next.id);list.push(next);list.sort((a,b)=>b.created-a.created);exam=next}
@@ -36,6 +37,7 @@ function draw(){
  if(!exam){$('#content').innerHTML='<div class="panel empty"><p>사용할 시험을 먼저 만들어 주세요.</p><br><button id="first" class="primary">＋ 새 시험</button></div>';$('#first').onclick=create;return}
  if(tab==='key')guard=keys(exam,commit);
  if(tab==='scan'){const scan=scanner(exam,commit,()=>{tab='report';draw();toast('채점 결과를 저장했습니다.')});guard=scan.leave}
+ if(tab==='answers')guard=studentAnswers(exam,commit);
  if(tab==='report'){$('#content').innerHTML=reports(exam);bindReports(exam)}
 }
 $('#create').onclick=create;
@@ -49,7 +51,7 @@ $('#delete-exam').onclick=()=>{
   <h2 id="delete-heading">시험 삭제</h2>
   <div class="delete-summary"><strong>${esc(target.name)}</strong>
    <p>과목 정답표 ${keyCount}개 · 채점 결과 ${resultCount}건</p></div>
-  <p>이 시험과 위 자료를 영구 삭제합니다.</p>
+  <p>이 시험의 정답표, 채점 결과와 저장된 스캔 원본을 영구 삭제합니다.</p>
   <label>아래 문구를 마침표까지 입력하세요.
    <strong>${phrase}</strong>
    <input id="delete-phrase" aria-label="시험 삭제 확인 문구" autofocus autocomplete="off" spellcheck="false">
