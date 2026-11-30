@@ -77,12 +77,13 @@ export function scanner(exam,commit,finished){
  function draw(){
  const changes=batchIdentityChanges(pages,expectedClass,expectedSubject);
  const missingIds=unidentifiedPages(pages);
+ const finishButton='<button type="button" data-finish class="primary" '+(missingIds.length?'disabled aria-describedby="id-block"':'')+'>채점 확정</button>';
  const remaining=pages.filter((p,i)=>pending(i)).length;
- $('#content').innerHTML='<div class="panel"><div class="head"><div><h2>전체 판독 검토</h2><dl class="scan-summary"><div><dt>파일명</dt><dd>'+esc(filename)+'</dd></div><div><dt>판독 기준</dt><dd>'+classLabel(expectedClass)+' · '+names[expectedSubject]+'</dd></div><div><dt>확인 대기</dt><dd><strong class="'+(remaining?'scan-pending':'')+'">'+remaining+'쪽</strong> / 전체 '+pages.length+'쪽</dd></div></dl></div><button id="finish" class="primary" '+(missingIds.length?'disabled aria-describedby="id-block"':'')+'>채점 확정</button></div>'+(missingIds.length?'<p id="id-block" class="warn">학번 미확인 · 원본 '+missingIds.join(', ')+'쪽의 학번을 수정하거나 해당 쪽을 채점에서 제외하세요.</p>':'')+'<div class="tools"><label><input type="checkbox" id="hide" '+(hideOrder?'checked':'')+'> 이 PDF의 순서 경고 숨기기</label><label><input type="checkbox" id="only" '+(onlyIssues?'checked':'')+'> 확인할 항목만</label><label><input type="checkbox" id="sort-number" '+(sortByNumber?'checked':'')+'> 학생 입력 번호대로 정렬하기</label><button id="batch-identity" '+(changes.length?'':'disabled')+'>학급·과목 일괄 바꾸기</button></div><div class="scroll"><table><thead><tr><th>쪽</th><th>학번</th><th>과목</th><th>검토 상태</th><th>원본</th></tr></thead><tbody>'+reviewPageIndices(pages,sortByNumber).map(i=>{
+ $('#content').innerHTML='<div class="panel"><div class="head"><div><h2>전체 판독 검토</h2><dl class="scan-summary"><div><dt>파일명</dt><dd>'+esc(filename)+'</dd></div><div><dt>판독 기준</dt><dd>'+classLabel(expectedClass)+' · '+names[expectedSubject]+'</dd></div><div><dt>확인 대기</dt><dd><strong class="'+(remaining?'scan-pending':'')+'">'+remaining+'쪽</strong> / 전체 '+pages.length+'쪽</dd></div></dl></div>'+finishButton+'</div>'+(missingIds.length?'<p id="id-block" class="warn">학번 미확인 · 원본 '+missingIds.join(', ')+'쪽의 학번을 수정하거나 해당 쪽을 채점에서 제외하세요.</p>':'')+'<div class="tools"><label><input type="checkbox" id="hide" '+(hideOrder?'checked':'')+'> 이 PDF의 순서 경고 숨기기</label><label><input type="checkbox" id="only" '+(onlyIssues?'checked':'')+'> 확인할 항목만</label><label><input type="checkbox" id="sort-number" '+(sortByNumber?'checked':'')+'> 학생 입력 번호대로 정렬하기</label><button id="batch-identity" '+(changes.length?'':'disabled')+'>학급·과목 일괄 바꾸기</button></div><div class="scroll"><table><thead><tr><th>쪽</th><th>학번</th><th>과목</th><th>검토 상태</th><th>원본</th></tr></thead><tbody>'+reviewPageIndices(pages,sortByNumber).map(i=>{
  const p=pages[i];
  if(onlyIssues&&!pending(i))return '';
  return '<tr><td>'+p.n+'</td><td>'+esc(p.sid||'미확인')+'</td><td>'+esc(names[p.code]||'미확인')+'</td><td class="'+(pending(i)?'warn':'')+'">'+(p.skip?'제외':pending(i)?issueLines(issues(i)):'확인 완료')+'</td><td><button data-page="'+i+'">검토</button></td></tr>';
- }).join('')+'</tbody></table></div></div>';
+ }).join('')+'</tbody></table></div><div class="scan-footer">'+finishButton+'</div></div>';
  $('#sort-number').onchange=e=>{sortByNumber=e.target.checked;draw()};
  $('#batch-identity').onclick=()=>{
   for(const {page,sid,code} of changes){
@@ -94,7 +95,8 @@ export function scanner(exam,commit,finished){
  };
  $('#hide').onchange=e=>{hideOrder=e.target.checked;draw()};$('#only').onchange=e=>{onlyIssues=e.target.checked;draw()};
  $('#content').querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>edit(+b.dataset.page));
- $('#finish').onclick=async e=>{
+ const finishButtons=$('#content').querySelectorAll('[data-finish]');
+ async function finishGrading(){
  if(busy)return;
  let use;
  try{use=pagesForGrading(pages,exam.keys,sortByNumber)}catch(err){toast(err.message);return}
@@ -105,10 +107,11 @@ export function scanner(exam,commit,finished){
  for(const p of use){const key=exam.keys[p.code];next.results[p.code+'-'+p.sid]={scanId,page:p.n,angle:p.angle,sid:p.sid,code:p.code,key:structuredClone(key),answers:p.answers.slice(0,key.length),...grade(key,p.answers)}}
  const used=new Set(Object.values(next.results).map(r=>r.scanId));
  for(const id of Object.keys(next.scans))if(!used.has(id))delete next.scans[id];
- busy=true;e.target.disabled=true;
- try{await commit(next)}catch(err){toast(err.message);e.target.disabled=false;return}finally{busy=false}
+ busy=true;finishButtons.forEach(button=>button.disabled=true);
+ try{await commit(next)}catch(err){toast(err.message);finishButtons.forEach(button=>button.disabled=false);return}finally{busy=false}
  pages=[];releasePDF();finished();
- };
+ }
+ finishButtons.forEach(button=>button.onclick=finishGrading);
  }
  async function edit(i){
  const p=pages[i],draft=p.answers.slice();let canvas;

@@ -1353,6 +1353,7 @@ dialog:has(> .review) {
 
 .review .review-actions { justify-content: flex-end; }
 #batch-identity { margin-inline-start: auto; }
+.scan-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
 
 .scan-summary {
   display: flex;
