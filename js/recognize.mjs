@@ -60,12 +60,61 @@ function registration(img,form){
  return {project,reliable,scale};
 }
 function sample(img,project,pt,form){
- let sum=0,count=0;
+ let sum=0,count=0,left=0,right=0,sideCount=0;
  for(let dy=-.6;dy<=.61;dy+=.2)for(let dx=-1;dx<=1.01;dx+=.2){
  const [x,y]=project(pt[0]+dx*form.rx/1.65,pt[1]+dy*form.ry/1.15),k=(Math.round(y)*img.width+Math.round(x))*4;
- sum+=1-img.data[k]/255;count++;
+ const ink=1-(img.data[k]+img.data[k+1]+img.data[k+2])/(3*255);
+ sum+=ink;count++;
+ if(dx<-.01){left+=ink;sideCount++}
+ if(dx>.01)right+=ink;
  }
- return sum/count;
+ // A pen stroke often fills just one side. Stay inside the printed oval.
+ return .65*(sum/count)+.35*Math.max(left,right)/sideCount;
+}
+// Match the printed rims as a group so a student's stroke cannot move a
+// single sampling window toward a neighbouring choice.
+function alignGroup(img,frame,form,group){
+ const centers=group.map(p=>frame.project(...p));
+ const rx=frame.scale*form.rx,ry=img.height/form.height*form.ry;
+ const offsets=[];
+ for(let i=0;i<16;i++){
+  const t=i*Math.PI/8,x=rx*Math.cos(t),y=ry*Math.sin(t);
+  offsets.push([Math.round(x),Math.round(y),Math.round(1.45*x),Math.round(1.45*y)]);
+ }
+ const {width,data}=img;
+ function score(dx,dy){
+  let total=0;
+  for(const [cx,cy] of centers){
+   const x=Math.round(cx)+dx,y=Math.round(cy)+dy;
+   for(const [ex,ey,ox,oy] of offsets){
+    total+=data[4*((y+oy)*width+x+ox)]-data[4*((y+ey)*width+x+ex)];
+   }
+  }
+  return total/(centers.length*offsets.length*255);
+ }
+ const limit=Math.max(1,Math.round(.95*frame.scale)),step=Math.max(1,Math.round(frame.scale/3));
+ const original=score(0,0);
+ let best=original,dx=0,dy=0;
+ function tryOffset(x,y){
+  const value=score(x,y);
+  if(value>best){best=value;dx=x;dy=y}
+ }
+ for(let y=-limit;y<=limit;y+=step)for(let x=-limit;x<=limit;x+=step)tryOffset(x,y);
+ const coarseX=dx,coarseY=dy;
+ for(let y=Math.max(-limit,coarseY-step);y<=Math.min(limit,coarseY+step);y++)
+  for(let x=Math.max(-limit,coarseX-step);x<=Math.min(limit,coarseX+step);x++)tryOffset(x,y);
+ if(best<.16||best-original<.05)return frame.project;
+ return (x,y)=>{const [px,py]=frame.project(x,y);return [px+dx,py+dy]};
+}
+export function classifyMarks(levels,offset){
+ const background=Math.min(.12,...levels);
+ const marked=[],threshold=Math.max(.26,background+.23);
+ let uncertain=false;
+ levels.forEach((ink,i)=>{
+  if(ink>=threshold)marked.push(String(i+offset));
+  if(ink>=Math.max(.13,background+.09)&&ink<Math.max(.32,background+.28))uncertain=true;
+ });
+ return {value:marked.join(''),uncertain};
 }
 export function recognize(canvas){
  for(const form of [layout,topEntryLayout,previousStudentLayout,legacyLayout,landscapeLayout]){
@@ -76,13 +125,13 @@ export function recognize(canvas){
  const img=ctx.getImageData(0,0,upright.width,upright.height),frame=registration(img,form);
  if(!frame)continue;
  function read(group,offset){
- const levels=group.map(pt=>sample(img,frame.project,pt,form));
- const value=levels.flatMap((v,i)=>v>.40?[String(i+offset)]:[]).join('');
- return {value,uncertain:levels.some(v=>v>.13&&v<.60),levels};
+ const project=alignGroup(img,frame,form,group);
+ const levels=group.map(pt=>sample(img,project,pt,form));
+ return {...classifyMarks(levels,offset),levels,centers:group.map(pt=>project(...pt))};
  }
  const ids=idFields.map((group,i)=>read(group,i===0?(form.gradeStart??0):0)),ans=bubbles.map(g=>read(g,1));
  const digits=ids.map(r=>r.value.length===1&&!r.uncertain?r.value:'?').join('');
- return {angle,aligned:frame.reliable,sid:digits.slice(0,5),code:digits.slice(5),answers:ans.map(r=>r.value),uncertain:ans.flatMap((r,i)=>r.uncertain?[i]:[]),levels:ans.map(r=>r.levels),centers:bubbles.map(row=>row.map(p=>frame.project(...p)))};
+ return {angle,aligned:frame.reliable,sid:digits.slice(0,5),code:digits.slice(5),answers:ans.map(r=>r.value),uncertain:ans.flatMap((r,i)=>r.uncertain?[i]:[]),levels:ans.map(r=>r.levels),centers:ans.map(r=>r.centers)};
  }
  }
  return {angle:0,aligned:false,sid:'',code:'',answers:Array(layout.bubbles.length).fill(''),uncertain:[]};

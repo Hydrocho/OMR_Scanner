@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import {warnings,identityIssues} from '../js/core.mjs';
 import * as core from '../js/core.mjs';
 
+test('미확인 학번은 확정을 막고, 원본 쪽을 수정하거나 제외하면 확정된다',()=>{
+ const keys={'05':[['1','1']]};
+ const pages=['10101','101?4','','10100'].map((sid,i)=>({sid,n:i+1,code:'05',answers:['']}));
+ assert.deepEqual(core.unidentifiedPages(pages),[2,3,4]);
+ assert.throws(()=>core.pagesForGrading(pages,keys,true),/학번/);
+ pages[1].sid='10104';pages[2].skip=pages[3].skip=true;
+ assert.deepEqual(core.unidentifiedPages(pages),[]);
+ assert.deepEqual(core.pagesForGrading(pages,keys,true),pages.slice(0,2));
+});
+
 test('일괄 수정과 정렬을 선택한 상태 그대로 미검토 답안을 확정한다',()=>{
  const keys={'05':[['1','1'],['2','1']],'12':[['3','1']]};
  const pages=[

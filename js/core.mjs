@@ -1,7 +1,7 @@
 import {names} from './form-layout.mjs';
 export function paste(rows,start,col,text){
  const lines=text.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(line=>line.split('\t'));
- if(start+lines.length>rows.length||lines.some(r=>col+r.length>2))throw Error('붙여넣기 범위가 표를 벗어납니다.');
+ if(start+lines.length>rows.length||lines.some((r,i)=>col+r.length>rows[start+i].length))throw Error('붙여넣기 범위가 표를 벗어납니다.');
  const next=rows.map(r=>r.slice());
  lines.forEach((r,i)=>r.forEach((v,j)=>next[start+i][col+j]=v.trim()));
  return next;
@@ -52,7 +52,7 @@ export function identityIssues(pages,index,page,expectedClass){
  }
  const duplicates=pages.flatMap((other,i)=>
   i!==index&&!other.skip&&other.code===page.code&&other.sid===page.sid?[i+1]:[]);
- if(duplicates.length)issues.push('번호 중복 · '+duplicates.join(', ')+'쪽과 같은 학번');
+ if(/^[1-3]\d{4}$/.test(page.sid)&&names[page.code]&&duplicates.length)issues.push('번호 중복 · '+duplicates.join(', ')+'쪽과 같은 학번');
  return issues;
 }
 export function warnings(pages,index,exam,hideOrder,expectedClass,expectedSubject,p=pages[index],sortByNumber=false){
@@ -68,12 +68,12 @@ export function warnings(pages,index,exam,hideOrder,expectedClass,expectedSubjec
  if(!names[p.code]||!key)issues.push('과목 또는 정답표 확인');
  issues.push(...identityIssues(pages,index,p,expectedClass));
  if(exam.results[p.code+'-'+p.sid])issues.push('기존 결과 있음');
- if(!hideOrder){
+ if(!hideOrder&&/^[1-3]\d{4}$/.test(p.sid)&&names[p.code]){
   const sequence=pages[index]===p?pages:pages.map((page,i)=>i===index?p:page);
   const order=reviewPageIndices(sequence,sortByNumber);
   for(let pos=order.indexOf(index)-1;pos>=0;pos--){
    const prev=sequence[order[pos]];
-   if(prev.skip||prev.code!==p.code||prev.sid.slice(0,3)!==p.sid.slice(0,3))continue;
+   if(prev.skip||prev.code!==p.code||!/^[1-3]\d{4}$/.test(prev.sid)||prev.sid.slice(0,3)!==p.sid.slice(0,3))continue;
    if(Number(prev.sid)+1!==Number(p.sid))issues.push('순서 '+prev.sid+' → '+p.sid);
    break;
   }
@@ -103,13 +103,16 @@ export function reviewPageIndices(pages,sortByNumber){
  return indices;
 }
 
+export function unidentifiedPages(pages){
+ return pages.filter(p=>!p.skip&&(p.failed||!/^[1-3]\d{4}$/.test(p.sid)||p.sid.slice(1,3)==='00'||p.sid.endsWith('00'))).map(p=>p.n);
+}
 export function pagesForGrading(pages,keys,sortByNumber){
+ const unidentified=unidentifiedPages(pages);
+ if(unidentified.length)throw Error(unidentified.join(', ')+'쪽의 학번을 확인하거나 해당 쪽을 제외하세요.');
  const ordered=reviewPageIndices(pages,sortByNumber).map(i=>pages[i]).filter(p=>!p.skip);
  if(!ordered.length)throw Error('채점할 페이지가 없습니다.');
  const seen=new Map();
  for(const p of ordered){
-  if(p.failed||!/^[1-3]\d{4}$/.test(p.sid)||p.sid.slice(1,3)==='00'||p.sid.endsWith('00'))
-   throw Error(p.n+'쪽의 학번을 확인하거나 해당 쪽을 제외하세요.');
   if(!keys[p.code]?.length)throw Error(p.n+'쪽에 채점할 정답표가 없습니다. 과목 또는 정답표를 확인하세요.');
   if(keys[p.code].length>p.answers.length)throw Error(p.n+'쪽의 답안지보다 정답표의 문항 수가 많습니다. 과목을 확인하세요.');
   const id=p.code+'-'+p.sid;

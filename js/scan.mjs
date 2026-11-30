@@ -1,5 +1,5 @@
 import {names,subjects} from './form-layout.mjs';
-import {grade,warnings,identityIssues,classLabel,batchIdentityChanges,reviewPageIndices,inferScanCriteria,pagesForGrading} from './core.mjs';
+import {grade,warnings,identityIssues,classLabel,batchIdentityChanges,reviewPageIndices,inferScanCriteria,pagesForGrading,unidentifiedPages} from './core.mjs';
 import {recognize,rotate} from './recognize.mjs';
 import {$,esc,toast,popup,subjectOptions} from './ui.mjs';
 
@@ -76,8 +76,9 @@ export function scanner(exam,commit,finished){
  }
  function draw(){
  const changes=batchIdentityChanges(pages,expectedClass,expectedSubject);
+ const missingIds=unidentifiedPages(pages);
  const remaining=pages.filter((p,i)=>pending(i)).length;
- $('#content').innerHTML='<div class="panel"><div class="head"><div><h2>전체 판독 검토</h2><dl class="scan-summary"><div><dt>파일명</dt><dd>'+esc(filename)+'</dd></div><div><dt>판독 기준</dt><dd>'+classLabel(expectedClass)+' · '+names[expectedSubject]+'</dd></div><div><dt>확인 대기</dt><dd><strong class="'+(remaining?'scan-pending':'')+'">'+remaining+'쪽</strong> / 전체 '+pages.length+'쪽</dd></div></dl></div><button id="finish" class="primary">채점 확정</button></div><div class="tools"><label><input type="checkbox" id="hide" '+(hideOrder?'checked':'')+'> 이 PDF의 순서 경고 숨기기</label><label><input type="checkbox" id="only" '+(onlyIssues?'checked':'')+'> 확인할 항목만</label><label><input type="checkbox" id="sort-number" '+(sortByNumber?'checked':'')+'> 학생 입력 번호대로 정렬하기</label><button id="batch-identity" '+(changes.length?'':'disabled')+'>학급·과목 일괄 바꾸기</button></div><div class="scroll"><table><thead><tr><th>쪽</th><th>학번</th><th>과목</th><th>검토 상태</th><th>원본</th></tr></thead><tbody>'+reviewPageIndices(pages,sortByNumber).map(i=>{
+ $('#content').innerHTML='<div class="panel"><div class="head"><div><h2>전체 판독 검토</h2><dl class="scan-summary"><div><dt>파일명</dt><dd>'+esc(filename)+'</dd></div><div><dt>판독 기준</dt><dd>'+classLabel(expectedClass)+' · '+names[expectedSubject]+'</dd></div><div><dt>확인 대기</dt><dd><strong class="'+(remaining?'scan-pending':'')+'">'+remaining+'쪽</strong> / 전체 '+pages.length+'쪽</dd></div></dl></div><button id="finish" class="primary" '+(missingIds.length?'disabled aria-describedby="id-block"':'')+'>채점 확정</button></div>'+(missingIds.length?'<p id="id-block" class="warn">학번 미확인 · 원본 '+missingIds.join(', ')+'쪽의 학번을 수정하거나 해당 쪽을 채점에서 제외하세요.</p>':'')+'<div class="tools"><label><input type="checkbox" id="hide" '+(hideOrder?'checked':'')+'> 이 PDF의 순서 경고 숨기기</label><label><input type="checkbox" id="only" '+(onlyIssues?'checked':'')+'> 확인할 항목만</label><label><input type="checkbox" id="sort-number" '+(sortByNumber?'checked':'')+'> 학생 입력 번호대로 정렬하기</label><button id="batch-identity" '+(changes.length?'':'disabled')+'>학급·과목 일괄 바꾸기</button></div><div class="scroll"><table><thead><tr><th>쪽</th><th>학번</th><th>과목</th><th>검토 상태</th><th>원본</th></tr></thead><tbody>'+reviewPageIndices(pages,sortByNumber).map(i=>{
  const p=pages[i];
  if(onlyIssues&&!pending(i))return '';
  return '<tr><td>'+p.n+'</td><td>'+esc(p.sid||'미확인')+'</td><td>'+esc(names[p.code]||'미확인')+'</td><td class="'+(pending(i)?'warn':'')+'">'+(p.skip?'제외':pending(i)?issueLines(issues(i)):'확인 완료')+'</td><td><button data-page="'+i+'">검토</button></td></tr>';

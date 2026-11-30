@@ -60,7 +60,7 @@ export function studentAnswers(exam,commit){
  }
  function chooseClass(){
   const prefix=grade.value+room.value;
-  options(student,subjectIds().filter(id=>id.startsWith(prefix)),id=>Number(id.slice(3))+'번');
+  options(student,subjectIds().filter(id=>id.startsWith(prefix)),id=>[Number(id.slice(3))+'번',exam.roster?.[id]].filter(Boolean).join(' · '));
   show();
  }
  function renderAnswers(){

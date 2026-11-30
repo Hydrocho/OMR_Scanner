@@ -1,13 +1,14 @@
 import {exams,save,deleteExam} from './store.mjs';
 import {subjects,formSVG} from './form-layout.mjs';
+import {roster} from './roster.mjs';
 import {keys} from './keys.mjs';
 import {scanner} from './scan.mjs';
 import {studentAnswers} from './student-answers.mjs';
 import {reports,bindReports} from './reports.mjs';
 import {$,esc,toast,popup,icon} from './ui.mjs';
 
-const tabs={home:'시험 관리',key:'정답·배점',scan:'답안지 판독',answers:'학생 답안',report:'성적표'};
-const captions={home:'시험을 준비하고 채점 진행 상황을 확인하세요.',key:'과목별 출제 문항과 정답, 배점을 등록하세요.',scan:'스캔한 PDF를 불러오고 전체 판독 결과를 검토하세요.',answers:'학생별 확정 답안과 스캔한 원본을 확인하세요.',report:'확정한 점수로 개인·학급 성적표를 출력하세요.'};
+const tabs={home:'시험 관리',roster:'학생 관리',key:'정답·배점',scan:'답안지 판독',answers:'학생 답안',report:'성적표'};
+const captions={roster:'학급별 학생 명단을 입력하고 확인하세요.',home:'시험을 준비하고 채점 진행 상황을 확인하세요.',key:'과목별 출제 문항과 정답, 배점을 등록하세요.',scan:'스캔한 PDF를 불러오고 전체 판독 결과를 검토하세요.',answers:'학생별 확정 답안과 스캔한 원본을 확인하세요.',report:'확정한 점수로 개인·학급 성적표를 출력하세요.'};
 let list=[],exam,tab='home',guard=()=>true;
 window.addEventListener('unhandledrejection',event=>{toast(event.reason?.message||'작업을 완료하지 못했습니다.')});
 async function commit(next){await save(next);list=list.filter(x=>x.id!==next.id);list.push(next);list.sort((a,b)=>b.created-a.created);exam=next}
@@ -35,6 +36,7 @@ function draw(){
  $('#crumb').textContent='작업 공간 / '+tabs[tab];$('#view').innerHTML='<h1>'+tabs[tab]+'</h1><p class="sub">'+captions[tab]+'</p><div id="content"></div>';
  if(tab==='home'){dashboard();return}
  if(!exam){$('#content').innerHTML='<div class="panel empty"><p>사용할 시험을 먼저 만들어 주세요.</p><br><button id="first" class="primary">＋ 새 시험</button></div>';$('#first').onclick=create;return}
+ if(tab==='roster')guard=roster(exam,commit);
  if(tab==='key')guard=keys(exam,commit);
  if(tab==='scan'){const scan=scanner(exam,commit,()=>{tab='report';draw();toast('채점 결과를 저장했습니다.')});guard=scan.leave}
  if(tab==='answers')guard=studentAnswers(exam,commit);
