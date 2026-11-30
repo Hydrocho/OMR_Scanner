@@ -1,4 +1,4 @@
-import {exams,save,deleteExam} from './store.mjs';
+import {exams,save,deleteExam,schoolRoster} from './store.mjs';
 import {subjects,formSVG} from './form-layout.mjs';
 import {roster} from './roster.mjs';
 import {keys} from './keys.mjs';
@@ -9,10 +9,12 @@ import {$,esc,toast,popup,icon} from './ui.mjs';
 
 const tabs={home:'시험 관리',roster:'학생 관리',key:'정답·배점',scan:'답안지 판독',answers:'학생 답안',report:'성적표'};
 const captions={roster:'학급별 학생 명단을 입력하고 확인하세요.',home:'시험을 준비하고 채점 진행 상황을 확인하세요.',key:'과목별 출제 문항과 정답, 배점을 등록하세요.',scan:'스캔한 PDF를 불러오고 전체 판독 결과를 검토하세요.',answers:'학생별 확정 답안과 스캔한 원본을 확인하세요.',report:'확정한 점수로 개인·학급 성적표를 출력하세요.'};
-let list=[],exam,tab='home',guard=()=>true;
+let list=[],exam,school,tab='home',guard=()=>true;
 window.addEventListener('unhandledrejection',event=>{toast(event.reason?.message||'작업을 완료하지 못했습니다.')});
 async function commit(next){await save(next);list=list.filter(x=>x.id!==next.id);list.push(next);list.sort((a,b)=>b.created-a.created);exam=next}
+async function commitRoster(next){await save(next,'school');school=next}
 function selectExam(){
+ $('#exam').hidden=$('#create').hidden=tab==='roster';
  $('#delete-exam').hidden=tab!=='home'||!exam;
  $('#exam').innerHTML=list.length?list.map(e=>'<option value="'+esc(e.id)+'" '+(exam?.id===e.id?'selected':'')+'>'+esc(e.name)+'</option>').join(''):'<option>등록된 시험 없음</option>';
 }
@@ -35,12 +37,13 @@ function draw(){
  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.tab!==tab)navigate(b.dataset.tab)});
  $('#crumb').textContent='작업 공간 / '+tabs[tab];$('#view').innerHTML='<h1>'+tabs[tab]+'</h1><p class="sub">'+captions[tab]+'</p><div id="content"></div>';
  if(tab==='home'){dashboard();return}
+ if(tab==='roster'){guard=roster(school,commitRoster);return}
  if(!exam){$('#content').innerHTML='<div class="panel empty"><p>사용할 시험을 먼저 만들어 주세요.</p><br><button id="first" class="primary">＋ 새 시험</button></div>';$('#first').onclick=create;return}
- if(tab==='roster')guard=roster(exam,commit);
+
  if(tab==='key')guard=keys(exam,commit);
  if(tab==='scan'){const scan=scanner(exam,commit,()=>{tab='report';draw();toast('채점 결과를 저장했습니다.')});guard=scan.leave}
- if(tab==='answers')guard=studentAnswers(exam,commit);
- if(tab==='report'){$('#content').innerHTML=reports(exam);bindReports(exam)}
+ if(tab==='answers')guard=studentAnswers({...exam,roster:school.roster},commit);
+ if(tab==='report'){const reportExam={...exam,roster:school.roster};$('#content').innerHTML=reports(reportExam);bindReports(reportExam)}
 }
 $('#create').onclick=create;
 $('#delete-exam').onclick=()=>{
@@ -88,4 +91,4 @@ $('#delete-exam').onclick=()=>{
  };
 };
 $('#exam').onchange=e=>{if(!guard()){selectExam();return}exam=list.find(x=>x.id===e.target.value);localStorage.setItem('omr-active',exam.id);draw()};
-try{list=await exams();exam=list.find(e=>e.id===localStorage.getItem('omr-active'))||list[0];draw()}catch(err){$('#view').textContent='브라우저 저장소를 열 수 없습니다. 사이트 데이터 저장을 허용하고 다시 열어 주세요.'}
+try{list=await exams();school=await schoolRoster(list);exam=list.find(e=>e.id===localStorage.getItem('omr-active'))||list[0];draw()}catch(err){$('#view').textContent='브라우저 저장소를 열 수 없습니다. 사이트 데이터 저장을 허용하고 다시 열어 주세요.'}

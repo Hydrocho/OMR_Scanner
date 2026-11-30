@@ -30,7 +30,7 @@ export function schoolEntries(rows){
  return entries;
 }
 
-export function roster(exam,commit){
+export function roster(school,commit){
  const panel=$('#content');
  panel.innerHTML=`<section class="panel"><div class="roster-tabs" role="tablist" aria-label="학생 관리">
  <button role="tab" id="edit-roster" aria-selected="true" aria-controls="roster-editor">명단 입력</button>
@@ -39,7 +39,7 @@ export function roster(exam,commit){
  <p class="note">엑셀에서 학년·반·번호·이름 네 열을 복사해 학년 셀에 붙여넣으세요. 기존 명단에 추가하려면 첫 빈 행에 붙여넣으세요.</p>
  <p id="roster-status" role="status"></p><div class="scroll key-sheet"><table aria-label="전교생 명단"><thead><tr><th>행</th>${fields.map(f=>`<th scope="col">${f}</th>`).join('')}</tr></thead><tbody id="cells"></tbody></table></div></div>
  <div class="saved-roster" id="roster-saved" role="tabpanel" aria-labelledby="view-roster" hidden>
- <p class="note">${esc(exam.name)} · 이 브라우저에 저장된 명단</p><div id="saved-classes"></div><div id="saved-students"></div></div></section>`;
+ <p class="note">모든 시험에서 사용하는 전교생 명단입니다.</p><div id="saved-classes"></div><div id="saved-students"></div></div></section>`;
  const cells=$('#cells'),status=$('#roster-status');
  let rows,dirty=false,busy=false;
  const leave=()=>!busy&&(!dirty||confirm('저장하지 않은 명단 변경을 닫을까요?'));
@@ -59,7 +59,7 @@ export function roster(exam,commit){
   if(sheet.scrollHeight-sheet.clientHeight-sheet.scrollTop<100)appendBlankRows();
  };
  function load(){
-  const entries=Object.entries(exam.roster||{}).sort(([a],[b])=>a.localeCompare(b));
+  const entries=Object.entries(school.roster||{}).sort(([a],[b])=>a.localeCompare(b));
   rows=entries.map(([id,name])=>[id[0],String(Number(id.slice(1,3))),String(Number(id.slice(3))),name]);
   status.textContent='저장된 명단 '+entries.length+'명';dirty=false;draw();appendBlankRows();
  }
@@ -85,7 +85,7 @@ export function roster(exam,commit){
   };
  }
   function refresh(prefix){
-   const ids=Object.keys(exam.roster||{}).sort();
+   const ids=Object.keys(school.roster||{}).sort();
    const classes=[...new Set(ids.map(id=>id.slice(0,3)))];
    $('#saved-students').replaceChildren();
    if(!ids.length){$('#saved-classes').textContent='저장된 학생이 없습니다.';return}
@@ -96,18 +96,18 @@ export function roster(exam,commit){
    select.onchange=()=>refresh(select.value);
    const group=ids.filter(id=>id.startsWith(select.value));
    $('#saved-students').innerHTML=`<div class="head"><strong>${esc(classLabel(select.value))} · ${group.length}명</strong><button id="drop-roster-class">학급 명단 삭제</button></div>
-    <div class="scroll"><table><thead><tr><th>학번</th><th>이름</th><th>관리</th></tr></thead><tbody>${group.map(id=>`<tr><td>${esc(id)}</td><td>${esc(exam.roster[id])}</td><td><button data-drop="${esc(id)}">학생 삭제</button></td></tr>`).join('')}</tbody></table></div>`;
+    <div class="scroll"><table><thead><tr><th>학번</th><th>이름</th><th>관리</th></tr></thead><tbody>${group.map(id=>`<tr><td>${esc(id)}</td><td>${esc(school.roster[id])}</td><td><button data-drop="${esc(id)}">학생 삭제</button></td></tr>`).join('')}</tbody></table></div>`;
    $('#drop-roster-class').onclick=()=>confirmDelete(group,select.value,true);
    for(const button of $('#saved-students').querySelectorAll('[data-drop]')){
     button.onclick=()=>confirmDelete([button.dataset.drop],select.value,false);
    }
   }
   function confirmDelete(ids,prefix,wholeClass){
-   const target=wholeClass?classLabel(prefix):[ids[0],exam.roster[ids[0]]].filter(Boolean).join(' · ');
+   const target=wholeClass?classLabel(prefix):[ids[0],school.roster[ids[0]]].filter(Boolean).join(' · ');
    const phrase=classLabel(prefix)+' 삭제';
    const dialog=popup(`<section class="delete-confirm"><h2 id="roster-delete-title">${esc(target)} 명단 삭제</h2>
-    <div class="delete-summary"><strong>${esc(exam.name)}</strong><p>${esc(classLabel(prefix))} · 삭제 대상 ${ids.length}명</p></div>
-    <p>현재 시험의 학생 명단에서 삭제합니다. 채점 결과와 스캔 원본은 보존됩니다.</p>
+    <div class="delete-summary"><strong>전교생 공통 명단</strong><p>${esc(classLabel(prefix))} · 삭제 대상 ${ids.length}명</p></div>
+    <p>전교생 공통 명단에서 삭제합니다. 채점 결과와 스캔 원본은 보존됩니다.</p>
     ${wholeClass?`<label>확인 문구 입력 · ${esc(phrase)}<input id="roster-phrase" autocomplete="off"></label>`:''}
     <p id="roster-delete-error" role="alert"></p>
     <div class="tools"><button id="cancel-drop">취소</button><button id="confirm-drop" ${wholeClass?'disabled':''}>명단에서 삭제</button></div></section>`);
@@ -124,11 +124,11 @@ export function roster(exam,commit){
    (input||$('#cancel-drop')).focus();
    remove.onclick=async()=>{
     if(busy||(input&&input.value!==phrase))return;
-    const next={...exam,roster:{...exam.roster}};
+    const next={...school,roster:{...school.roster}};
     for(const id of ids)delete next.roster[id];
     busy=true;dialog.firstElementChild.inert=true;
     try{
-     await commit(next);exam=next;
+     await commit(next);school=next;
      if(dirty){
       const deleted=new Set(ids);
       rows=rows.filter(([g,c,n])=>{
@@ -169,8 +169,8 @@ export function roster(exam,commit){
  $('#save-roster').onclick=async()=>{
   if(busy)return;
   try{
-   const next={...exam,roster:schoolEntries(rows)};
-   busy=true;panel.inert=true;await commit(next);exam=next;load();toast('전교생 명단을 저장했습니다.');
+   const next={...school,roster:schoolEntries(rows)};
+   busy=true;panel.inert=true;await commit(next);school=next;load();toast('전교생 명단을 저장했습니다.');
   }catch(err){status.textContent=err.message}finally{busy=false;panel.inert=false}
  };
  load();return leave;
