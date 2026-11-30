@@ -1182,7 +1182,7 @@ dialog:has(> .review) {
   margin: 0;
 }
 
-.delete-confirm > p:not(#delete-error) {
+.delete-confirm > p:not([role="alert"]) {
   font-size: 13.5px;
   color: #b91c1c;
   background: #fef2f2;
@@ -1196,7 +1196,7 @@ dialog:has(> .review) {
   gap: 8px;
 }
 
-.delete-confirm > p:not(#delete-error)::before {
+.delete-confirm > p:not([role="alert"])::before {
   content: "⚠️";
   font-size: 14px;
   line-height: 1;
@@ -1249,7 +1249,7 @@ dialog:has(> .review) {
   outline: none;
 }
 
-#delete-error {
+.delete-confirm > [role="alert"] {
   font-size: 13px;
   color: #dc2626;
   min-height: 18px;
@@ -1258,7 +1258,7 @@ dialog:has(> .review) {
   text-align: center;
 }
 
-#delete-error:empty {
+.delete-confirm > [role="alert"]:empty {
   display: none;
 }
 
@@ -1373,3 +1373,12 @@ dialog:has(> .review) {
 
 .class-report table { border: 1px solid #94a3b8; }
 .individual table { border-bottom: 1px solid #64748b; }
+
+.roster-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--edge); margin-bottom: 18px; }
+.roster-tabs button { margin-bottom: -1px; border-radius: 8px 8px 0 0; background: #f4f7fb; box-shadow: none; }
+.roster-tabs button[aria-selected="true"] { background: white; border-bottom-color: white; color: var(--primary); box-shadow: inset 0 3px var(--primary); }
+.saved-roster .tools { justify-content: flex-start; }
+.saved-roster .head { margin-block: 10px; }
+.saved-roster .head h2, .saved-roster label { margin: 0; }
+.saved-roster .tools label { width: auto; }
+.saved-roster .scroll { max-height: 48vh; }

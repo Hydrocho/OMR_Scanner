@@ -37,7 +37,7 @@ export function studentAnswers(exam,commit){
   <label>학급 <select id="answer-class"></select></label>
   <label>번호 <select id="answer-student"></select></label>
   <details class="answer-management" name="answer-management"><summary>학생 자료 관리</summary><div>
-   <button id="remove-student">이 학생의 모든 과목 자료 삭제</button></div></details></div>
+   <button id="remove-student"></button></div></details></div>
   <div class="answer-columns"><section><div class="head"><h2>확정 답안</h2><div id="answer-actions"></div></div><div id="answer-detail"></div></section>
   <section><h2>스캔 원본</h2><div id="answer-source"></div></section></div></section>`;
  const student=$('#answer-student'),subject=$('#answer-subject');
@@ -60,11 +60,13 @@ export function studentAnswers(exam,commit){
  }
  function chooseClass(){
   const prefix=grade.value+room.value;
-  options(student,subjectIds().filter(id=>id.startsWith(prefix)),id=>[Number(id.slice(3))+'번',exam.roster?.[id]].filter(Boolean).join(' · '));
+  options(student,subjectIds().filter(id=>id.startsWith(prefix)),id=>Number(id.slice(3))+'번');
   show();
  }
  function renderAnswers(){
   const row=exam.results[subject.value+'-'+student.value];
+  $('#remove-student').textContent='이 학생의 '+names[row.code]+' 자료 삭제';
+  $('#remove-class').textContent='이 학급의 '+names[row.code]+' 자료 삭제';
   for(const select of [subject,grade,room,student])select.disabled=editing;
   for(const menu of content.querySelectorAll('.answer-management')){
    menu.open=false;
@@ -77,7 +79,8 @@ export function studentAnswers(exam,commit){
    const cell=editing?`<input class="answer-value" aria-label="${i+1}번 학생 답" maxlength="9" value="${esc([...a].join(','))}">`:esc(answer);
    return `<tr><th scope="row">${i+1}</th><td>${cell}</td><td>${esc(correct)}</td><td>${a===correct?esc(points):0} / ${esc(points)}</td></tr>`;
   }).join('');
-  $('#answer-detail').innerHTML=`<p class="note">${esc(row.sid)} · ${esc(names[row.code])} · ${row.total} / ${row.max}점</p>
+  const identity=[row.sid,exam.roster?.[row.sid]].filter(Boolean).join(' · ');
+  $('#answer-detail').innerHTML=`<p class="note">${esc(identity)} · ${esc(names[row.code])} · ${row.total} / ${row.max}점</p>
    <div class="scroll"><table><thead><tr><th>문항</th><th>학생 답</th><th>정답</th><th>득점 / 배점</th></tr></thead><tbody>${body}</tbody></table></div>`;
   if(!editing){
    $('#edit-answers').onclick=()=>{editing=true;renderAnswers();$('.answer-value')?.focus()};
@@ -117,12 +120,14 @@ export function studentAnswers(exam,commit){
  function confirmRemoval(wholeClass){
   $(wholeClass?'#remove-class':'#remove-student').closest('details').open=false;
   const sid=student.value,prefix=sid.slice(0,3);
-  const entries=Object.entries(exam.results).filter(([,r])=>wholeClass?r.sid.startsWith(prefix):r.sid===sid);
-  const target=wholeClass?classLabel(prefix):sid+' 학생',phrase=target+' 삭제';
+  const code=subject.value;
+  const entries=Object.entries(exam.results).filter(([,r])=>r.code===code&&(wholeClass?r.sid.startsWith(prefix):r.sid===sid));
+  const target=(wholeClass?classLabel(prefix):sid+' 학생')+' · '+names[code];
+  const phrase=classLabel(prefix)+' '+names[code]+' 삭제';
   const count=new Set(entries.map(([,r])=>r.sid)).size;
   const dialog=popup(`<section class="delete-confirm"><h2>${esc(target)} 자료 삭제</h2>
-   <div class="delete-summary"><strong>${esc(exam.name)}</strong><p>${count}명 · 전 과목 답안 ${entries.length}건</p></div>
-   <p>표시된 대상의 모든 과목 답안과 성적을 영구 삭제합니다.</p>
+   <div class="delete-summary"><strong>${esc(exam.name)}</strong><p>${count}명 · ${esc(names[code])} 답안 ${entries.length}건</p></div>
+   <p>${wholeClass?'이 학급':'이 학생'}의 ${esc(names[code])} 답안과 성적을 영구 삭제합니다.</p>
    ${wholeClass?`<label>확인을 위해 <strong>${esc(phrase)}</strong>를 입력하세요.<input id="delete-phrase" autocomplete="off"></label>`:''}
    <div class="tools"><button id="delete-cancel" autofocus>취소</button><button id="delete-final" ${wholeClass?'disabled':''}>영구 삭제</button></div></section>`);
   const input=$('#delete-phrase'),final=$('#delete-final'),cancel=$('#delete-cancel');
